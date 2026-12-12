@@ -1,0 +1,23 @@
+# Sensitive keys & environment files
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+.env
+.env.*
+keys/
+
+# Build / package artifacts
+*.zip
+*.tar.gz
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies
+node_modules/
+vendor/
