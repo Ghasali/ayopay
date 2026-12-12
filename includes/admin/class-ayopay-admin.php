@@ -44,6 +44,12 @@ class Ayopay_Admin {
 			$clean[ $prefix . '_public_key' ]    = sanitize_textarea_field( $input[ $prefix . '_public_key' ] ?? '' );
 		}
 
+		// Clear cached access tokens so updated credentials take effect immediately.
+		global $wpdb;
+		if ( isset( $wpdb ) ) {
+			$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_ayopay_token_%' OR option_name LIKE '_transient_timeout_ayopay_token_%'" );
+		}
+
 		return $clean;
 	}
 
@@ -174,11 +180,13 @@ class Ayopay_Admin {
 			wp_send_json_success( array( 'message' => 'Access Token OK. Balance inquiry: ' . $balance->get_error_message() ) );
 		}
 
+		$balance_info = isset( $balance['availableBalance'] ) ? ' | Balance: ' . $balance['availableBalance'] : '';
 		wp_send_json_success( array(
 			'message' => sprintf(
-				'Access Token OK (%s). Response: %s',
+				'Access Token OK (%s). Response: %s%s',
 				$client->get_environment(),
-				$balance['responseMessage'] ?? wp_json_encode( $balance )
+				$balance['responseMessage'] ?? wp_json_encode( $balance ),
+				$balance_info
 			),
 		) );
 	}

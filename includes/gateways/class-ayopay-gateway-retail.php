@@ -107,7 +107,9 @@ class Ayopay_Gateway_Retail extends Ayopay_Gateway_Base {
 		$order->update_status( 'on-hold', sprintf( __( 'Awaiting retail payment (%s).', 'ayopay-payment-gateway' ), $channel ) );
 		$order->save();
 
-		WC()->cart->empty_cart();
+		if ( WC()->cart ) {
+			WC()->cart->empty_cart();
+		}
 
 		return array(
 			'result'   => 'success',

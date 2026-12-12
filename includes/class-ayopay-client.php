@@ -149,7 +149,7 @@ class Ayopay_Client {
 		}
 
 		$timestamp = self::get_timestamp();
-		$raw_body  = wp_json_encode( $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		$raw_body  = empty( $body ) ? '{}' : wp_json_encode( $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		$signature = Ayopay_Signature::sign_request( $method, $path, $token, $raw_body, $timestamp, $client_secret );
 
 		$headers = array_merge( array(

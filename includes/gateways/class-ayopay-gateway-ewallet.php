@@ -103,7 +103,9 @@ class Ayopay_Gateway_Ewallet extends Ayopay_Gateway_Base {
 		$order->update_status( 'pending', __( 'Awaiting E-Wallet payment.', 'ayopay-payment-gateway' ) );
 		$order->save();
 
-		WC()->cart->empty_cart();
+		if ( WC()->cart ) {
+			WC()->cart->empty_cart();
+		}
 
 		return array(
 			'result'   => 'success',

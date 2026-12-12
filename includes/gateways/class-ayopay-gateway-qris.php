@@ -104,7 +104,9 @@ class Ayopay_Gateway_QRIS extends Ayopay_Gateway_Base {
 		$order->update_status( 'on-hold', __( 'Awaiting QRIS payment.', 'ayopay-payment-gateway' ) );
 		$order->save();
 
-		WC()->cart->empty_cart();
+		if ( WC()->cart ) {
+			WC()->cart->empty_cart();
+		}
 
 		return array(
 			'result'   => 'success',

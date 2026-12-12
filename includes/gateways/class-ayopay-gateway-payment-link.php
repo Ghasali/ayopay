@@ -100,7 +100,9 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 		$order->update_status( 'pending', __( 'Awaiting payment via Ayolinx Payment Link.', 'ayopay-payment-gateway' ) );
 		$order->save();
 
-		WC()->cart->empty_cart();
+		if ( WC()->cart ) {
+			WC()->cart->empty_cart();
+		}
 
 		return array(
 			'result'   => 'success',
