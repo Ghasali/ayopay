@@ -1,15 +1,9 @@
 <?php
-/**
- * Admin Settings Page & WooCommerce Order Actions for Ayopay.
- */
 
 defined( 'ABSPATH' ) || exit;
 
 class Ayopay_Admin {
 
-	/**
-	 * Register admin hooks.
-	 */
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
@@ -18,9 +12,6 @@ class Ayopay_Admin {
 		add_action( 'wp_ajax_ayopay_test_connection', array( __CLASS__, 'ajax_test_connection' ) );
 	}
 
-	/**
-	 * Add Ayopay submenu under WooCommerce.
-	 */
 	public static function add_menu(): void {
 		add_submenu_page(
 			'woocommerce',
@@ -32,27 +23,18 @@ class Ayopay_Admin {
 		);
 	}
 
-	/**
-	 * Register WordPress settings option.
-	 */
 	public static function register_settings(): void {
 		register_setting( 'ayopay_settings_group', 'ayopay_settings', array( __CLASS__, 'sanitize_settings' ) );
 	}
 
-	/**
-	 * Sanitize settings fields.
-	 *
-	 * @param array $input Raw input.
-	 * @return array
-	 */
 	public static function sanitize_settings( $input ): array {
 		$input = is_array( $input ) ? $input : array();
-		$clean = array();
-
-		$clean['environment']         = ( isset( $input['environment'] ) && 'production' === $input['environment'] ) ? 'production' : 'sandbox';
-		$clean['sandbox_base_url']    = esc_url_raw( $input['sandbox_base_url'] ?? Ayopay_Client::SANDBOX_URL );
-		$clean['production_base_url'] = esc_url_raw( $input['production_base_url'] ?? Ayopay_Client::PRODUCTION_URL );
-		$clean['debug_mode']          = ! empty( $input['debug_mode'] ) ? 'yes' : 'no';
+		$clean = array(
+			'environment'         => ( isset( $input['environment'] ) && 'production' === $input['environment'] ) ? 'production' : 'sandbox',
+			'sandbox_base_url'    => esc_url_raw( $input['sandbox_base_url'] ?? Ayopay_Client::SANDBOX_URL ),
+			'production_base_url' => esc_url_raw( $input['production_base_url'] ?? Ayopay_Client::PRODUCTION_URL ),
+			'debug_mode'          => ! empty( $input['debug_mode'] ) ? 'yes' : 'no',
+		);
 
 		foreach ( array( 'sandbox', 'prod' ) as $prefix ) {
 			$clean[ $prefix . '_client_key' ]    = sanitize_text_field( $input[ $prefix . '_client_key' ] ?? '' );
@@ -65,9 +47,40 @@ class Ayopay_Admin {
 		return $clean;
 	}
 
-	/**
-	 * Render global Ayopay settings page.
-	 */
+	private static function render_credential_fields( array $settings, string $prefix, string $default_url ): void {
+		$url_key = ( 'prod' === $prefix ) ? 'production_base_url' : 'sandbox_base_url';
+		$ck_hint = ( 'prod' === $prefix ) ? 'CK-...' : 'CKSandbox-...';
+		$sk_hint = ( 'prod' === $prefix ) ? 'SK-...' : 'SKSandbox-...';
+		?>
+		<table class="form-table">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Base URL', 'ayopay-payment-gateway' ); ?></th>
+				<td><input type="url" class="regular-text" name="ayopay_settings[<?php echo esc_attr( $url_key ); ?>]" value="<?php echo esc_attr( $settings[ $url_key ] ?? $default_url ); ?>" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Client Key', 'ayopay-payment-gateway' ); ?></th>
+				<td><input type="text" class="regular-text" name="ayopay_settings[<?php echo esc_attr( $prefix ); ?>_client_key]" value="<?php echo esc_attr( $settings[ $prefix . '_client_key' ] ?? '' ); ?>" placeholder="<?php echo esc_attr( $ck_hint ); ?>" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Client Secret', 'ayopay-payment-gateway' ); ?></th>
+				<td><input type="password" class="regular-text" name="ayopay_settings[<?php echo esc_attr( $prefix ); ?>_client_secret]" value="<?php echo esc_attr( $settings[ $prefix . '_client_secret' ] ?? '' ); ?>" placeholder="<?php echo esc_attr( $sk_hint ); ?>" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Customer No (VA)', 'ayopay-payment-gateway' ); ?></th>
+				<td><input type="text" class="regular-text" name="ayopay_settings[<?php echo esc_attr( $prefix ); ?>_customer_no]" value="<?php echo esc_attr( $settings[ $prefix . '_customer_no' ] ?? '' ); ?>" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Merchant Private Key (PEM)', 'ayopay-payment-gateway' ); ?></th>
+				<td><textarea rows="5" cols="65" class="large-text code" name="ayopay_settings[<?php echo esc_attr( $prefix ); ?>_private_key]" placeholder="-----BEGIN PRIVATE KEY-----"><?php echo esc_textarea( $settings[ $prefix . '_private_key' ] ?? '' ); ?></textarea></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Ayolinx Public Key (PEM)', 'ayopay-payment-gateway' ); ?></th>
+				<td><textarea rows="5" cols="65" class="large-text code" name="ayopay_settings[<?php echo esc_attr( $prefix ); ?>_public_key]" placeholder="-----BEGIN PUBLIC KEY-----"><?php echo esc_textarea( $settings[ $prefix . '_public_key' ] ?? '' ); ?></textarea></td>
+			</tr>
+		</table>
+		<?php
+	}
+
 	public static function render_settings_page(): void {
 		$settings     = get_option( 'ayopay_settings', array() );
 		$env          = $settings['environment'] ?? 'sandbox';
@@ -76,11 +89,11 @@ class Ayopay_Admin {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Ayopay Payment Gateway (Ayolinx OpenAPI)', 'ayopay-payment-gateway' ); ?></h1>
-			<p><?php esc_html_e( 'Configure your Ayolinx API credentials here. Individual payment methods (Payment Link, QRIS, Virtual Account, E-Wallet, Retail) can be enabled in WooCommerce > Settings > Payments.', 'ayopay-payment-gateway' ); ?></p>
+			<p><?php esc_html_e( 'Configure your Ayolinx API credentials below. Enable individual payment methods in WooCommerce > Settings > Payments.', 'ayopay-payment-gateway' ); ?></p>
 
 			<div class="notice notice-info inline">
 				<p>
-					<strong><?php esc_html_e( 'Callback / Notification URL (REST):', 'ayopay-payment-gateway' ); ?></strong>
+					<strong><?php esc_html_e( 'Callback URL (REST):', 'ayopay-payment-gateway' ); ?></strong>
 					<code><?php echo esc_html( $callback_url ); ?></code><br/>
 					<strong><?php esc_html_e( 'Fallback WC-API URL:', 'ayopay-payment-gateway' ); ?></strong>
 					<code><?php echo esc_html( $wc_api_url ); ?></code>
@@ -111,60 +124,10 @@ class Ayopay_Admin {
 				</table>
 
 				<h2><?php esc_html_e( 'Sandbox Credentials', 'ayopay-payment-gateway' ); ?></h2>
-				<table class="form-table">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Sandbox Base URL', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="url" class="regular-text" name="ayopay_settings[sandbox_base_url]" value="<?php echo esc_attr( $settings['sandbox_base_url'] ?? Ayopay_Client::SANDBOX_URL ); ?>" /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Sandbox Client Key', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="text" class="regular-text" name="ayopay_settings[sandbox_client_key]" value="<?php echo esc_attr( $settings['sandbox_client_key'] ?? '' ); ?>" placeholder="CKSandbox-..." /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Sandbox Client Secret', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="password" class="regular-text" name="ayopay_settings[sandbox_client_secret]" value="<?php echo esc_attr( $settings['sandbox_client_secret'] ?? '' ); ?>" placeholder="SKSandbox-..." /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Sandbox Customer No (VA)', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="text" class="regular-text" name="ayopay_settings[sandbox_customer_no]" value="<?php echo esc_attr( $settings['sandbox_customer_no'] ?? '' ); ?>" /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Sandbox Merchant Private Key (PEM)', 'ayopay-payment-gateway' ); ?></th>
-						<td><textarea rows="5" cols="65" class="large-text code" name="ayopay_settings[sandbox_private_key]" placeholder="-----BEGIN PRIVATE KEY-----"><?php echo esc_textarea( $settings['sandbox_private_key'] ?? '' ); ?></textarea></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Sandbox Ayolinx Public Key (PEM)', 'ayopay-payment-gateway' ); ?></th>
-						<td><textarea rows="5" cols="65" class="large-text code" name="ayopay_settings[sandbox_public_key]" placeholder="-----BEGIN PUBLIC KEY-----"><?php echo esc_textarea( $settings['sandbox_public_key'] ?? '' ); ?></textarea></td>
-					</tr>
-				</table>
+				<?php self::render_credential_fields( $settings, 'sandbox', Ayopay_Client::SANDBOX_URL ); ?>
 
 				<h2><?php esc_html_e( 'Production Credentials', 'ayopay-payment-gateway' ); ?></h2>
-				<table class="form-table">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Production Base URL', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="url" class="regular-text" name="ayopay_settings[production_base_url]" value="<?php echo esc_attr( $settings['production_base_url'] ?? Ayopay_Client::PRODUCTION_URL ); ?>" /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Production Client Key', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="text" class="regular-text" name="ayopay_settings[prod_client_key]" value="<?php echo esc_attr( $settings['prod_client_key'] ?? '' ); ?>" placeholder="CK-..." /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Production Client Secret', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="password" class="regular-text" name="ayopay_settings[prod_client_secret]" value="<?php echo esc_attr( $settings['prod_client_secret'] ?? '' ); ?>" placeholder="SK-..." /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Production Customer No (VA)', 'ayopay-payment-gateway' ); ?></th>
-						<td><input type="text" class="regular-text" name="ayopay_settings[prod_customer_no]" value="<?php echo esc_attr( $settings['prod_customer_no'] ?? '' ); ?>" /></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Production Merchant Private Key (PEM)', 'ayopay-payment-gateway' ); ?></th>
-						<td><textarea rows="5" cols="65" class="large-text code" name="ayopay_settings[prod_private_key]" placeholder="-----BEGIN PRIVATE KEY-----"><?php echo esc_textarea( $settings['prod_private_key'] ?? '' ); ?></textarea></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Production Ayolinx Public Key (PEM)', 'ayopay-payment-gateway' ); ?></th>
-						<td><textarea rows="5" cols="65" class="large-text code" name="ayopay_settings[prod_public_key]" placeholder="-----BEGIN PUBLIC KEY-----"><?php echo esc_textarea( $settings['prod_public_key'] ?? '' ); ?></textarea></td>
-					</tr>
-				</table>
+				<?php self::render_credential_fields( $settings, 'prod', Ayopay_Client::PRODUCTION_URL ); ?>
 
 				<?php submit_button(); ?>
 			</form>
@@ -194,9 +157,6 @@ class Ayopay_Admin {
 		<?php
 	}
 
-	/**
-	 * AJAX handler to test Ayolinx B2B Access Token & Balance Inquiry.
-	 */
 	public static function ajax_test_connection(): void {
 		check_ajax_referer( 'ayopay_test_connection' );
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
@@ -223,22 +183,11 @@ class Ayopay_Admin {
 		) );
 	}
 
-	/**
-	 * Add "Sync Ayolinx Payment Status" action to WooCommerce Order Actions dropdown.
-	 *
-	 * @param array $actions Existing actions.
-	 * @return array
-	 */
 	public static function add_order_action( array $actions ): array {
 		$actions['ayopay_sync_status'] = __( 'Sync Ayolinx Payment Status', 'ayopay-payment-gateway' );
 		return $actions;
 	}
 
-	/**
-	 * Handle manual order status sync from WooCommerce Admin.
-	 *
-	 * @param WC_Order $order Order object.
-	 */
 	public static function handle_order_sync_action( WC_Order $order ): void {
 		$gateway = wc_get_payment_gateway_by_order( $order );
 		if ( $gateway instanceof Ayopay_Gateway_Base ) {

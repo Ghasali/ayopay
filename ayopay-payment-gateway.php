@@ -1,14 +1,13 @@
 <?php
 /**
  * Plugin Name: Ayopay Payment Gateway for WooCommerce
- * Plugin URI:  https://ayolinx.id
- * Description: Payment gateway plugin for WooCommerce powered by Ayolinx OpenAPI (Payment Link, QRIS, Virtual Account, E-Wallet, and Convenience Store).
+ * Plugin URI:  https://github.com/ghasali/ayopay-woocommerce
+ * Description: WooCommerce payment gateway integration for Ayolinx OpenAPI (Payment Link, QRIS, Virtual Account, E-Wallet, and Retail).
  * Version:     1.0.0
  * Author:      Ghasali
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: ayopay-payment-gateway
- * Domain Path: /languages
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * WC requires at least: 7.0
@@ -22,18 +21,12 @@ define( 'AYOPAY_PLUGIN_FILE', __FILE__ );
 define( 'AYOPAY_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AYOPAY_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
-/**
- * Declare WooCommerce HPOS (High-Performance Order Storage) compatibility.
- */
 add_action( 'before_woocommerce_init', function () {
 	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
 	}
 } );
 
-/**
- * Initialize plugin after all plugins are loaded.
- */
 add_action( 'plugins_loaded', function () {
 	if ( ! class_exists( 'WooCommerce' ) || ! class_exists( 'WC_Payment_Gateway' ) ) {
 		add_action( 'admin_notices', function () {
@@ -61,43 +54,26 @@ add_action( 'plugins_loaded', function () {
 	Ayopay_Admin::init();
 
 	add_filter( 'woocommerce_payment_gateways', function ( $gateways ) {
-		$gateways[] = 'Ayopay_Gateway_Payment_Link';
-		$gateways[] = 'Ayopay_Gateway_QRIS';
-		$gateways[] = 'Ayopay_Gateway_VA';
-		$gateways[] = 'Ayopay_Gateway_Ewallet';
-		$gateways[] = 'Ayopay_Gateway_Retail';
-		return $gateways;
+		return array_merge( $gateways, array(
+			'Ayopay_Gateway_Payment_Link',
+			'Ayopay_Gateway_QRIS',
+			'Ayopay_Gateway_VA',
+			'Ayopay_Gateway_Ewallet',
+			'Ayopay_Gateway_Retail',
+		) );
 	} );
 }, 11 );
 
-/**
- * Enqueue frontend assets on checkout and order-received pages.
- */
 add_action( 'wp_enqueue_scripts', function () {
 	if ( ! function_exists( 'is_checkout' ) ) {
 		return;
 	}
+
 	if ( is_checkout() || is_wc_endpoint_url( 'order-received' ) || is_wc_endpoint_url( 'order-pay' ) ) {
-		wp_enqueue_style(
-			'ayopay-frontend',
-			AYOPAY_PLUGIN_URL . 'assets/css/ayopay.css',
-			array(),
-			AYOPAY_VERSION
-		);
-		wp_enqueue_script(
-			'ayopay-qrcode',
-			AYOPAY_PLUGIN_URL . 'assets/js/qrcode.min.js',
-			array(),
-			AYOPAY_VERSION,
-			true
-		);
-		wp_enqueue_script(
-			'ayopay-frontend',
-			AYOPAY_PLUGIN_URL . 'assets/js/ayopay.js',
-			array( 'jquery', 'ayopay-qrcode' ),
-			AYOPAY_VERSION,
-			true
-		);
+		wp_enqueue_style( 'ayopay-frontend', AYOPAY_PLUGIN_URL . 'assets/css/ayopay.css', array(), AYOPAY_VERSION );
+		wp_enqueue_script( 'ayopay-qrcode', AYOPAY_PLUGIN_URL . 'assets/js/qrcode.min.js', array(), AYOPAY_VERSION, true );
+		wp_enqueue_script( 'ayopay-frontend', AYOPAY_PLUGIN_URL . 'assets/js/ayopay.js', array( 'jquery', 'ayopay-qrcode' ), AYOPAY_VERSION, true );
+
 		wp_localize_script( 'ayopay-frontend', 'ayopayData', array(
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce'   => wp_create_nonce( 'ayopay_status_check' ),
@@ -105,14 +81,8 @@ add_action( 'wp_enqueue_scripts', function () {
 	}
 } );
 
-/**
- * Add quick settings link on Plugins list page.
- */
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $links ) {
-	$settings_url = admin_url( 'admin.php?page=ayopay-settings' );
-	array_unshift(
-		$links,
-		'<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'ayopay-payment-gateway' ) . '</a>'
-	);
+	$url = admin_url( 'admin.php?page=ayopay-settings' );
+	array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'ayopay-payment-gateway' ) . '</a>' );
 	return $links;
 } );

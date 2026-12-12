@@ -1,7 +1,4 @@
 <?php
-/**
- * Ayopay Payment Link Gateway (/v1.0/payment-link/create).
- */
 
 defined( 'ABSPATH' ) || exit;
 
@@ -9,8 +6,8 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 
 	public function __construct() {
 		$this->id                 = 'ayopay_payment_link';
-		$this->method_title       = __( 'Ayopay - Payment Link (All Channels)', 'ayopay-payment-gateway' );
-		$this->method_description = __( 'Redirect customers to Ayolinx hosted Payment Link supporting QRIS, Virtual Account, E-Wallet, and Retail.', 'ayopay-payment-gateway' );
+		$this->method_title       = __( 'Ayopay - Payment Link', 'ayopay-payment-gateway' );
+		$this->method_description = __( 'Hosted Ayolinx checkout supporting QRIS, Virtual Account, E-Wallet, and Retail.', 'ayopay-payment-gateway' );
 
 		$this->init_gateway();
 	}
@@ -26,12 +23,12 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 			'title'          => array(
 				'title'   => __( 'Title', 'ayopay-payment-gateway' ),
 				'type'    => 'text',
-				'default' => __( 'Ayopay Online Payment (QRIS, VA, E-Wallet, Retail)', 'ayopay-payment-gateway' ),
+				'default' => __( 'Online Payment (QRIS, VA, E-Wallet, Retail)', 'ayopay-payment-gateway' ),
 			),
 			'description'    => array(
 				'title'   => __( 'Description', 'ayopay-payment-gateway' ),
 				'type'    => 'textarea',
-				'default' => __( 'Bayar mudah menggunakan QRIS, Virtual Account, E-Wallet, atau Gerai Retail melalui Ayolinx.', 'ayopay-payment-gateway' ),
+				'default' => __( 'Pay securely via QRIS, Virtual Account, E-Wallet, or Retail outlet.', 'ayopay-payment-gateway' ),
 			),
 			'channels'       => array(
 				'title'   => __( 'Enabled Payment Link Channels', 'ayopay-payment-gateway' ),
@@ -48,12 +45,6 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 		);
 	}
 
-	/**
-	 * Process WooCommerce payment and redirect to Ayolinx Payment Link.
-	 *
-	 * @param int $order_id Order ID.
-	 * @return array
-	 */
 	public function process_payment( $order_id ): array {
 		$order       = wc_get_order( $order_id );
 		$partner_ref = $this->generate_partner_ref( $order );
@@ -63,10 +54,9 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 		$items = array();
 		foreach ( $order->get_items() as $item ) {
 			$qty     = max( 1, (int) $item->get_quantity() );
-			$price   = (string) round( (float) $item->get_total() / $qty );
 			$items[] = array(
 				'name'  => substr( $item->get_name(), 0, 100 ),
-				'price' => $price,
+				'price' => (string) round( (float) $item->get_total() / $qty ),
 				'qty'   => (string) $qty,
 			);
 		}
@@ -78,7 +68,7 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 			);
 		}
 
-		$payload = array(
+		$response = $this->get_client()->create_payment_link( array(
 			'partnerReferenceNo'             => $partner_ref,
 			'customerName'                   => trim( $order->get_formatted_billing_full_name() ) ?: 'Customer',
 			'customerEmail'                  => $order->get_billing_email() ?: 'customer@example.com',
@@ -89,18 +79,10 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 			'description'                    => sprintf( 'WooCommerce Order #%s', $order->get_order_number() ),
 			'expiryTime'                     => $this->get_expiry_timestamp(),
 			'urlParams'                      => array(
-				array(
-					'type' => 'NOTIFICATION',
-					'url'  => Ayopay_Webhook::get_callback_url(),
-				),
-				array(
-					'type' => 'PAY_RETURN',
-					'url'  => $this->get_return_url( $order ),
-				),
+				array( 'type' => 'NOTIFICATION', 'url' => Ayopay_Webhook::get_callback_url() ),
+				array( 'type' => 'PAY_RETURN', 'url' => $this->get_return_url( $order ) ),
 			),
-		);
-
-		$response = $this->get_client()->create_payment_link( $payload );
+		) );
 
 		if ( is_wp_error( $response ) ) {
 			wc_add_notice( $response->get_error_message(), 'error' );
@@ -108,8 +90,7 @@ class Ayopay_Gateway_Payment_Link extends Ayopay_Gateway_Base {
 		}
 
 		if ( ! Ayopay_Client::is_success( $response ) || empty( $response['paymentLink'] ) ) {
-			$msg = $response['responseMessage'] ?? __( 'Failed to create Ayolinx Payment Link.', 'ayopay-payment-gateway' );
-			wc_add_notice( $msg, 'error' );
+			wc_add_notice( $response['responseMessage'] ?? __( 'Failed to create Ayolinx Payment Link.', 'ayopay-payment-gateway' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
 
