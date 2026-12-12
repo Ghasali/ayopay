@@ -27,9 +27,11 @@ WordPress & WooCommerce payment gateway plugin powered by **Ayolinx OpenAPI**.
 4. Register the **Callback URL** (`https://your-domain.com/wp-json/ayopay/v1/notify`) in your Ayolinx Merchant Dashboard.
 5. Enable the desired payment gateways under **WooCommerce > Settings > Payments**.
 
-## Security Note
+## Requirements
 
-Never commit your `private_key.pem`, `Client Secret`, or production credentials to version control. Configure all credentials via the WordPress admin settings page.
+- WordPress 6.0+
+- WooCommerce 7.0+
+- PHP 7.4+ with the `openssl` extension enabled
 
 ## License
 
