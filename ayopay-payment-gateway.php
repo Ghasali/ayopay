@@ -5,8 +5,8 @@
  * Description: WooCommerce payment gateway integration for Ayolinx OpenAPI (Payment Link, QRIS, Virtual Account, E-Wallet, and Retail).
  * Version:     1.0.0
  * Author:      Ghasali
- * License:     GPL-2.0-or-later
- * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * License:     GPL-3.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain: ayopay-payment-gateway
  * Requires at least: 6.0
  * Requires PHP: 7.4

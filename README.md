@@ -30,3 +30,7 @@ WordPress & WooCommerce payment gateway plugin powered by **Ayolinx OpenAPI**.
 ## Security Note
 
 Never commit your `private_key.pem`, `Client Secret`, or production credentials to version control. Configure all credentials via the WordPress admin settings page.
+
+## License
+
+This project is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see the [LICENSE](LICENSE) file for details. Copyright (c) 2026 Ghasali.
